@@ -1,0 +1,56 @@
+/* VOICE work: a personal money tool
+   IDEA a pay ledger that shows what you actually keep, like a stub printed for every gig
+   PICTURE weekly columns split into take-home, tax set-aside and costs
+   COLOUR white, ink, prussian for money kept, carmine for money owed to taxes
+   TYPE Literata display + Literata text
+   LAYOUT title and four key figures across the top, chart left and entry form right; on a phone title, figures, chart, form, log */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8eaef);--mute:light-dark(#5b6170,#9aa1b0);--line:light-dark(#e3e5ea,#262b35);--keep:light-dark(#0b4f8a,#5aa6e6);--tax:light-dark(#c1121f,#ff5a63);--cost:light-dark(#b9bec8,#4a5060);--panel:light-dark(#f6f7f9,#161a21)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.5vw,48px);line-height:1.05;letter-spacing:-.02em;font-weight:600;margin:0 0 6px}
+h2{font-size:22px;letter-spacing:-.01em;margin:0 0 14px;font-weight:600}
+.lede{color:var(--mute);margin:0 0 24px;max-width:62ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:1px;background:var(--line);border-block:1px solid var(--line);margin-bottom:28px}
+.kpi{background:var(--bg);padding:14px 16px 14px 0}
+.kpi b{display:block;font-size:clamp(28px,3.4vw,40px);line-height:1.1;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kpi span{color:var(--mute);font-size:14px}
+.keep{color:var(--keep)}.tax{color:var(--tax)}
+.main{display:grid;gap:28px}
+@media(min-width:900px){.main{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}}
+.chart{display:flex;align-items:flex-end;gap:clamp(6px,1.5vw,18px);height:300px;border-bottom:1px solid var(--ink);padding-top:28px}
+.col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative}
+.col i{display:block;width:100%}
+.col .v{position:absolute;left:50%;transform:translateX(-50%);font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wk{display:flex;gap:clamp(6px,1.5vw,18px);font-size:13px;color:var(--mute);margin-top:6px}
+.wk span{flex:1;text-align:center;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;color:var(--mute);margin-top:12px}
+.legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:flex;flex-direction:column;font-size:14px;color:var(--mute);gap:4px}
+label.full{grid-column:1/-1}
+input,select,button{font:16px Literata,Georgia,serif;color:var(--ink)}
+input,select{background:var(--bg);border:1px solid var(--cost);border-radius:4px;padding:9px 10px;min-height:44px;width:100%}
+input:focus,select:focus{outline:2px solid var(--keep);outline-offset:1px}
+button{min-height:44px;border-radius:4px;padding:0 16px;cursor:pointer;border:1px solid var(--ink);background:transparent}
+button.go{background:var(--keep);border-color:var(--keep);color:#fff;grid-column:1/-1;font-weight:600}
+button:hover{opacity:.85}
+.preview{grid-column:1/-1;font-size:14px;color:var(--mute);border-top:1px solid var(--line);padding-top:10px}
+.jobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:16px}
+.job{border-top:3px solid var(--ink);padding-top:10px}
+.job h3{margin:0;font-size:18px}
+.job .rate{font-size:30px;font-weight:600;font-variant-numeric:tabular-nums}
+.job p{margin:2px 0;font-size:14px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;font-size:14px;color:var(--mute);border-bottom:1px solid var(--ink);padding:8px 6px}
+td{border-bottom:1px solid var(--line);padding:8px 6px;font-variant-numeric:tabular-nums}
+td.n,th.n{text-align:right;white-space:nowrap}
+.x{border:0;min-height:32px;padding:0 8px;color:var(--mute)}
+.settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:14px;margin-bottom:12px}
+.note{font-size:14px;color:var(--mute);max-width:70ch}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--mute)}.chart{height:220px}}
