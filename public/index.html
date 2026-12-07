@@ -11,54 +11,95 @@
 <body>
 
 <div class="band"><div class="wrap">
-  <h1>What you really keep</h1>
-  <p class="lede">Log each shift from Amazon and Uber. The tracker takes out car costs and sets aside tax on 1099 income, so you see your true hourly rate. Opens with sample weeks; clear them when you start.</p>
-  <div class="kpis" id="kpis"></div>
+  <h1>What you earn, spend and keep</h1>
+  <p class="lede">Your Amazon and Uber pay before and after tax, what you spent, and what's left. Opens with sample data; clear it in Settings when you start. Your data stays in this browser on this device.</p>
+
+  <div class="period" role="group" aria-label="Period">
+    <button id="pWeek" class="on">This week</button>
+    <button id="pMonth">This month</button>
+  </div>
+  <div class="flow" id="flow"></div>
 
   <div class="main">
     <section>
       <h2 id="chartTitle">Last 8 weeks</h2>
       <div class="chart" id="chart"></div>
       <div class="wk" id="wk"></div>
-      <div class="legend"><span><i style="background:var(--keep)"></i>Take-home</span><span><i style="background:var(--tax)"></i>Set aside for tax</span><span><i style="background:var(--cost)"></i>Car and other costs</span></div>
+      <div class="legend"><span><i style="background:var(--keep)"></i>After tax</span><span><i style="background:var(--tax)"></i>Taxes</span><span><i class="tick"></i>Spent that week</span></div>
     </section>
 
     <section class="panel">
-      <h2>Log a shift</h2>
+      <div class="tabs" role="tablist">
+        <button id="tShift" class="on" role="tab">Log a shift</button>
+        <button id="tSpend" role="tab">Log spending</button>
+      </div>
+
       <form id="f">
         <label>Date<input id="fDate" type="date" required></label>
         <label>Job<input id="fJob" list="jobList" required placeholder="Uber"><datalist id="jobList"></datalist></label>
-        <label>Pay type<select id="fType"><option value="1099">1099 (freelance)</option><option value="W2">W-2 (taxes withheld)</option></select></label>
+        <label>Pay type<select id="fType"><option value="1099">1099 (Uber, freelance)</option><option value="W2">W-2 (Amazon)</option></select></label>
         <label>Hours<input id="fHours" type="number" step="0.25" min="0" required></label>
-        <label>Pay received ($)<input id="fPay" type="number" step="0.01" min="0" required></label>
+        <label>Pay before tax ($)<input id="fPay" type="number" step="0.01" min="0" required></label>
         <label>Miles driven<input id="fMiles" type="number" step="1" min="0" value="0"></label>
-        <label class="full">Other costs ($, tolls, phone, supplies)<input id="fCosts" type="number" step="0.01" min="0" value="0"></label>
-        <div class="preview" id="prev">Fill in pay and hours to see what you keep.</div>
+        <label class="full">Other work costs ($: tolls, car wash, phone)<input id="fCosts" type="number" step="0.01" min="0" value="0"></label>
+        <div class="preview" id="prev">Fill in pay and hours to see before and after tax.</div>
         <button class="go" type="submit">Add shift</button>
+      </form>
+
+      <form id="s" hidden>
+        <label>Date<input id="sDate" type="date" required></label>
+        <label>Amount ($)<input id="sAmt" type="number" step="0.01" min="0" required></label>
+        <label>Category<select id="sCat"></select></label>
+        <label>What for<input id="sNote" placeholder="Groceries at Giant"></label>
+        <button class="go" type="submit">Add spending</button>
+        <div class="import full">
+          <b>Import from Apple Card</b>
+          <p>In the Wallet app: tap Apple Card, then Card Balance, pick a monthly statement and tap Export Transactions (CSV). Save it, then choose it here. Other bank CSVs with Date, Description and Amount columns work too.</p>
+          <input id="csv" type="file" accept=".csv,text/csv">
+          <p id="csvMsg" class="msg"></p>
+        </div>
       </form>
     </section>
   </div>
 </div></div>
 
-<div class="band" style="padding-top:0"><div class="wrap">
-  <h2>By job, all time</h2>
-  <div class="jobs" id="jobs"></div>
+<div class="band" style="padding-top:0"><div class="wrap two">
+  <section>
+    <h2 id="catTitle">Spending by category</h2>
+    <div id="cats"></div>
+  </section>
+  <section>
+    <h2>By job, all time</h2>
+    <div class="jobs" id="jobs"></div>
+  </section>
 </div></div>
 
 <div class="band" style="padding-top:0"><div class="wrap">
-  <h2>Shift log</h2>
-  <div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Job</th><th>Type</th><th class="n">Hours</th><th class="n">Pay</th><th class="n">Tax set-aside</th><th class="n">You keep</th><th class="n">True $/hr</th><th></th></tr></thead><tbody id="log"></tbody></table></div>
+  <h2>Shifts</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Job</th><th class="n">Hours</th><th class="n">Before tax</th><th class="n">Taxes</th><th class="n">After tax</th><th class="n">Costs</th><th class="n">You keep</th><th class="n">True $/hr</th><th></th></tr></thead><tbody id="log"></tbody></table></div>
 </div></div>
 
 <div class="band" style="padding-top:0"><div class="wrap">
-  <h2>Settings</h2>
-  <div class="settings">
-    <label>Tax set-aside on 1099 profit (%)<input id="sRate" type="number" step="1" min="0" max="60"></label>
-    <label>Your car cost per mile ($, gas and wear)<input id="sCar" type="number" step="0.01" min="0"></label>
-    <label>IRS mileage deduction per mile ($)<input id="sIrs" type="number" step="0.005" min="0"></label>
-  </div>
-  <p class="note">How it works: for 1099 work, mileage at the IRS rate plus other costs are deducted, and the set-aside % is applied to what's left. That % covers self-employment tax (about 15.3%), federal and Maryland plus county income tax; 25 to 30% is a common range. W-2 pay already has taxes withheld, so nothing is set aside. Check the IRS mileage rate each January. This is an estimate, not tax advice.</p>
-  <div class="tools"><button id="clear">Clear all shifts</button><button id="sample">Load sample weeks</button></div>
+  <h2>Spending</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>What for</th><th>Category</th><th class="n">Amount</th><th></th></tr></thead><tbody id="spendLog"></tbody></table></div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap two">
+  <section>
+    <h2>How your taxes are estimated</h2>
+    <div id="taxBox"></div>
+    <p class="note">Based on 2026 rules for a single filer: federal standard deduction $16,100 and brackets, Social Security and Medicare (7.65% on W-2 pay), self-employment tax on Uber profit (15.3% of 92.35%), Maryland state tax after the $3,350 standard deduction and $3,200 exemption, and your county rate. Your yearly income is projected from the weeks you've logged. Amazon already withholds its share from each paycheck; for Uber, set this money aside and pay it in quarterly estimates. An estimate, not tax advice.</p>
+  </section>
+  <section>
+    <h2>Settings</h2>
+    <div class="settings">
+      <label>County tax rate (%)<input id="cCounty" type="number" step="0.01" min="0" max="5"></label>
+      <label>Your car cost per mile ($)<input id="cCar" type="number" step="0.01" min="0"></label>
+      <label>IRS mileage deduction per mile ($)<input id="cIrs" type="number" step="0.005" min="0"></label>
+    </div>
+    <p class="note">Baltimore City and Baltimore County are 3.20% for 2026. Car cost is what driving really costs you (gas, wear, insurance share). Check the IRS mileage rate each January.</p>
+    <div class="tools"><button id="clear">Clear all data</button><button id="sample">Load sample data</button></div>
+  </section>
 </div></div>
 
 <script src="app.js"></script>

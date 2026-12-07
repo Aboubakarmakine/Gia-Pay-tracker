@@ -1,3 +1,4 @@
+[hidden]{display:none!important}
 /* VOICE work: a personal money tool
    IDEA a pay ledger that shows what you actually keep, like a stub printed for every gig
    PICTURE weekly columns split into take-home, tax set-aside and costs
@@ -54,3 +55,26 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .note{font-size:14px;color:var(--mute);max-width:70ch}
 .tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--mute)}.chart{height:220px}}
+.period,.tabs{display:inline-flex;border:1px solid var(--ink);border-radius:4px;overflow:hidden;margin-bottom:16px}
+.period button,.tabs button{border:0;border-radius:0;min-height:40px;padding:0 14px}
+.period button.on,.tabs button.on{background:var(--ink);color:var(--bg)}
+.tabs{display:flex}.tabs button{flex:1}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:1px;background:var(--line);border-block:1px solid var(--line);margin-bottom:28px}
+.flow div{background:var(--bg);padding:14px 16px 14px 0}
+.flow b{display:block;font-size:clamp(26px,3.2vw,38px);line-height:1.1;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.flow span{color:var(--mute);font-size:14px}
+.flow em{font-style:normal;color:var(--mute)}
+.col .spent{position:absolute;left:-3px;right:-3px;height:0;border-top:2px solid var(--ink)}
+.legend .tick{height:0;border-top:2px solid var(--ink);vertical-align:3px}
+.two{display:grid;gap:32px}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.cat{display:grid;grid-template-columns:8.5em minmax(0,1fr) auto;gap:10px;align-items:center;margin-bottom:8px;font-size:15px}
+.cat .bar{height:14px;background:var(--line)}
+.cat .bar i{display:block;height:100%;background:var(--ink)}
+.cat b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.import{border-top:1px solid var(--line);padding-top:12px;font-size:14px;color:var(--mute)}
+.import b{color:var(--ink);font-size:15px}
+.import p{margin:4px 0 10px}
+.msg{color:var(--keep)}
+.tax-row{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:7px 0;font-variant-numeric:tabular-nums}
+.tax-row.total{border-bottom:1px solid var(--ink);font-weight:600}

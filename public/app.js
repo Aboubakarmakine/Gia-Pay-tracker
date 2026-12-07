@@ -1,88 +1,244 @@
 {
-const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-const money0=n=>'$'+Math.round(n).toLocaleString('en-US');
-const pad=n=>String(n).padStart(2,'0');
-const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
-const parse=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
-const monday=d=>{const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
-const load=(k,f)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):f}catch(e){return f}};
-const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+// ---------- small helpers ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const money0 = n => (n < 0 ? '-' : '') + '$' + Math.abs(Math.round(n)).toLocaleString('en-US');
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const monday = d => { const x = new Date(d); x.setHours(0,0,0,0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+const sum = (arr, f) => arr.reduce((t, x) => t + f(x), 0);
+const load = (k, f) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch (e) { return f; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
-function sample(){
-  const out=[],start=monday(new Date());start.setDate(start.getDate()-49);
-  let s=7;const r=()=>(s=s*16807%2147483647)/2147483647;
-  for(let w=0;w<8;w++){
-    for(const dd of [0,2,4]){const d=new Date(start);d.setDate(d.getDate()+w*7+dd);out.push({date:ymd(d),job:'Amazon',type:'W2',hours:10,pay:176.67,miles:0,costs:0})}
-    for(const dd of [5,6]){const d=new Date(start);d.setDate(d.getDate()+w*7+dd);const h=4+Math.round(r()*3);out.push({date:ymd(d),job:'Uber',type:'1099',hours:h,pay:+(h*(21+r()*9)).toFixed(2),miles:Math.round(h*(17+r()*6)),costs:0})}
+const CATS = ['Rent', 'Groceries', 'Gas', 'Car', 'Food out', 'Phone & internet', 'Bills', 'Shopping', 'Gym', 'Fun', 'Other'];
+
+// ---------- sample data (8 weeks of Amazon + Uber, plus spending) ----------
+function sampleData() {
+  const shifts = [], spend = [];
+  const start = monday(new Date()); start.setDate(start.getDate() - 49);
+  let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+  const day = (w, d) => { const x = new Date(start); x.setDate(x.getDate() + w * 7 + d); return x; };
+  for (let w = 0; w < 8; w++) {
+    for (const d of [0, 2, 4]) shifts.push({date: ymd(day(w, d)), job: 'Amazon', type: 'W2', hours: 10, pay: 176.67, miles: 0, costs: 0});
+    for (const d of [5, 6]) { const h = 4 + Math.round(r() * 3); shifts.push({date: ymd(day(w, d)), job: 'Uber', type: '1099', hours: h, pay: +(h * (21 + r() * 9)).toFixed(2), miles: Math.round(h * (17 + r() * 6)), costs: 0}); }
+    spend.push({date: ymd(day(w, 1)), amount: +(70 + r() * 45).toFixed(2), cat: 'Groceries', note: 'Giant'});
+    spend.push({date: ymd(day(w, 5)), amount: +(42 + r() * 20).toFixed(2), cat: 'Gas', note: 'Shell'});
+    spend.push({date: ymd(day(w, 3)), amount: +(18 + r() * 30).toFixed(2), cat: 'Food out', note: 'Chipotle'});
+    if (w % 2) spend.push({date: ymd(day(w, 6)), amount: +(25 + r() * 60).toFixed(2), cat: 'Shopping', note: 'Amazon order'});
   }
-  return out.filter(e=>parse(e.date)<=new Date()).map((e,i)=>({...e,id:i+1}));
+  for (let w = 0; w < 8; w++) { const d = day(w, 0); for (let i = 0; i < 7; i++) { const x = new Date(d); x.setDate(x.getDate() + i);
+    if (x.getDate() === 1) { spend.push({date: ymd(x), amount: 900, cat: 'Rent', note: 'Rent'}); spend.push({date: ymd(x), amount: 65, cat: 'Phone & internet', note: 'Phone bill'}); spend.push({date: ymd(x), amount: 29.99, cat: 'Gym', note: 'Gym membership'}); } } }
+  const today = new Date();
+  return {
+    shifts: shifts.filter(e => parse(e.date) <= today).map((e, i) => ({...e, id: i + 1})),
+    spend: spend.filter(e => parse(e.date) <= today).map((e, i) => ({...e, id: i + 1}))
+  };
 }
 
-let shifts=load('gig.shifts',null)||sample();
-let cfg=load('gig.cfg',{rate:28,car:0.25,irs:0.70});
+const first = sampleData();
+let shifts = load('gig.shifts', null) || first.shifts;
+let spend = load('gig.spend', null) || first.spend;
+let cfg = Object.assign({county: 3.2, car: 0.25, irs: 0.70}, load('gig.cfg', {}));
+let period = 'week';
 
-function calc(e){
-  const car=e.miles*cfg.car+ +e.costs;
-  const ded=e.type==='1099'?e.miles*cfg.irs+ +e.costs:0;
-  const tax=e.type==='1099'?Math.max(0,e.pay-ded)*cfg.rate/100:0;
-  const keep=e.pay-car-tax;
-  return {car,tax,keep,hr:e.hours>0?keep/e.hours:0};
+// ---------- tax engine (2026, single filer) ----------
+const FED = [[12400, .10], [50400, .12], [105700, .22], [201775, .24], [256225, .32], [640600, .35], [Infinity, .37]];
+const MD = [[1000, .02], [2000, .03], [3000, .04], [100000, .0475], [125000, .05], [150000, .0525], [250000, .055], [500000, .0575], [1000000, .0625], [Infinity, .065]];
+const bracketTax = (x, table) => { let t = 0, low = 0; for (const [top, rate] of table) { if (x > low) t += (Math.min(x, top) - low) * rate; low = top; } return t; };
+
+function taxRates() {
+  if (!shifts.length) return {w2: .0765, p: .153 * .9235, yr: null};
+  const earliest = shifts.reduce((m, e) => e.date < m ? e.date : m, shifts[0].date);
+  const weeks = Math.max(1, Math.ceil((Date.now() - parse(earliest)) / 6048e5));
+  const w2 = sum(shifts.filter(e => e.type === 'W2'), e => +e.pay) / weeks * 52;
+  const profit = Math.max(0, sum(shifts.filter(e => e.type === '1099'), e => e.pay - e.miles * cfg.irs - e.costs)) / weeks * 52;
+  const se = profit > 400 ? profit * .9235 * .153 : 0;
+  const fica = w2 * .0765;
+  const agi = w2 + profit - se / 2;
+  const fed = bracketTax(Math.max(0, agi - 16100), FED);
+  const mdTaxable = Math.max(0, agi - 3350 - 3200);
+  const md = bracketTax(mdTaxable, MD);
+  const local = mdTaxable * cfg.county / 100;
+  const base = w2 + profit;
+  const inc = base > 0 ? (fed + md + local) / base : 0;
+  return {w2: .0765 + inc, p: (profit > 0 ? se / profit : 0) + inc, yr: {w2, profit, fica, se, fed, md, local, base}};
+}
+let rates = taxRates();
+
+// what one shift is worth before and after tax
+function calc(e) {
+  const costs = e.miles * cfg.car + +e.costs;
+  const taxable = e.type === '1099' ? Math.max(0, e.pay - e.miles * cfg.irs - e.costs) : +e.pay;
+  const tax = taxable * (e.type === '1099' ? rates.p : rates.w2);
+  const after = e.pay - tax;
+  const keep = after - costs;
+  return {tax, after, costs, keep, hr: e.hours > 0 ? keep / e.hours : 0};
 }
 
-function render(){
-  shifts.sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
-  const all=shifts.map(e=>({e,c:calc(e)}));
-  const sum=(arr,f)=>arr.reduce((t,x)=>t+f(x),0);
-  const wk0=monday(new Date());
-  const thisWk=all.filter(x=>parse(x.e.date)>=wk0);
-  const hours=sum(all,x=>x.e.hours),keep=sum(all,x=>x.c.keep),pay=sum(all,x=>x.e.pay),tax=sum(all,x=>x.c.tax);
-  $('kpis').innerHTML=[
-    [money(hours?keep/hours:0),'true hourly rate, all jobs','keep'],
-    [money0(sum(thisWk,x=>x.c.keep)),'kept this week ('+sum(thisWk,x=>x.e.hours)+' h)',''],
-    [money0(tax),'to set aside for taxes','tax'],
-    [money0(pay),'gross pay logged ('+Math.round(hours)+' h)','']
-  ].map(([v,l,c])=>`<div class="kpi"><b class="${c}">${v}</b><span>${l}</span></div>`).join('');
-
-  const weeks=[];for(let i=7;i>=0;i--){const d=new Date(wk0);d.setDate(d.getDate()-i*7);weeks.push(d)}
-  const wd=weeks.map(w=>{const end=new Date(w);end.setDate(end.getDate()+7);const xs=all.filter(x=>{const d=parse(x.e.date);return d>=w&&d<end});return{w,keep:Math.max(0,sum(xs,x=>x.c.keep)),tax:sum(xs,x=>x.c.tax),car:sum(xs,x=>x.c.car)}});
-  const max=Math.max(1,...wd.map(w=>w.keep+w.tax+w.car));
-  $('chart').innerHTML=wd.map(w=>{const t=w.keep+w.tax+w.car;return `<div class="col"><span class="v" style="bottom:calc(${t/max*100}% + 4px)">${t?money0(w.keep):''}</span><i style="height:${w.car/max*100}%;background:var(--cost)"></i><i style="height:${w.tax/max*100}%;background:var(--tax)"></i><i style="height:${w.keep/max*100}%;background:var(--keep)"></i></div>`}).join('').replace(/<i style="height:([\d.]+)%;background:var\(--cost\)"><\/i>(<i[^>]*--tax[^>]*><\/i>)(<i[^>]*--keep[^>]*><\/i>)/g,'$3$2<i style="height:$1%;background:var(--cost)"></i>');
-  $('wk').innerHTML=wd.map(w=>`<span>${w.w.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span>`).join('');
-  const best=wd.reduce((a,b)=>b.keep>a.keep?b:a,wd[0]);
-  $('chartTitle').textContent=best.keep?`Best recent week: you kept ${money0(best.keep)}`:'Last 8 weeks';
-
-  const jobs={};all.forEach(x=>{const j=jobs[x.e.job]||(jobs[x.e.job]={type:x.e.type,h:0,pay:0,keep:0,tax:0,miles:0});j.h+=+x.e.hours;j.pay+=+x.e.pay;j.keep+=x.c.keep;j.tax+=x.c.tax;j.miles+=+x.e.miles});
-  const js=Object.entries(jobs).sort((a,b)=>b[1].keep/b[1].h-a[1].keep/a[1].h);
-  $('jobs').innerHTML=js.length?js.map(([n,j])=>`<div class="job"><h3>${esc(n)} <small style="font-weight:400;color:var(--mute)">${j.type==='W2'?'W-2':'1099'}</small></h3><div class="rate keep">${money(j.h?j.keep/j.h:0)}<small style="font-size:15px;color:var(--mute)"> /hr kept</small></div><p>Paid ${money(j.h?j.pay/j.h:0)}/hr before costs and tax</p><p>${Math.round(j.h)} h · ${money0(j.pay)} gross${j.miles?' · '+Math.round(j.miles)+' mi':''}${j.tax?' · '+money0(j.tax)+' set aside':''}</p></div>`).join(''):'<p class="note">No shifts yet. Log your first one above.</p>';
-  $('jobList').innerHTML=Object.keys(jobs).map(n=>`<option value="${esc(n)}">`).join('');
-
-  $('log').innerHTML=all.length?all.map(({e,c})=>`<tr><td data-l="Date">${parse(e.date).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</td><td data-l="Job">${esc(e.job)}</td><td data-l="Type">${e.type==='W2'?'W-2':'1099'}</td><td class="n" data-l="Hours">${e.hours}</td><td class="n" data-l="Pay">${money(+e.pay)}</td><td class="n tax" data-l="Tax set-aside">${c.tax?money(c.tax):'–'}</td><td class="n" data-l="You keep">${money(c.keep)}</td><td class="n keep" data-l="True $/hr"><b>${money(c.hr)}</b></td><td class="n" data-l=""><button class="x" data-id="${e.id}" aria-label="Delete shift">Delete</button></td></tr>`).join(''):'<tr><td colspan="9" class="note">Nothing logged yet.</td></tr>';
-  save('gig.shifts',shifts);save('gig.cfg',cfg);
+// ---------- drawing the page ----------
+function inPeriod(dateStr) {
+  const d = parse(dateStr), now = new Date();
+  if (period === 'week') return d >= monday(now);
+  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
 }
 
-function preview(){
-  const e={type:$('fType').value,hours:+$('fHours').value,pay:+$('fPay').value,miles:+$('fMiles').value||0,costs:+$('fCosts').value||0};
-  if(!e.pay||!e.hours){$('prev').textContent='Fill in pay and hours to see what you keep.';return}
-  const c=calc(e);
-  $('prev').innerHTML=`You keep <b class="keep">${money(c.keep)}</b> (${money(c.hr)}/hr)${c.tax?`, set aside <b class="tax">${money(c.tax)}</b>`:''}${c.car?`, costs ${money(c.car)}`:''}.`;
+function render() {
+  rates = taxRates();
+  shifts.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  spend.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  const all = shifts.map(e => ({e, c: calc(e)}));
+
+  // money flow for this week / month
+  const ps = all.filter(x => inPeriod(x.e.date)), pp = spend.filter(x => inPeriod(x.date));
+  const gross = sum(ps, x => +x.e.pay), tax = sum(ps, x => x.c.tax), spent = sum(pp, x => +x.amount);
+  const left = gross - tax - spent, label = period === 'week' ? 'this week' : 'this month';
+  $('flow').innerHTML = [
+    [money0(gross), 'earned before tax', ''],
+    [money0(tax), 'taxes (est.)', 'tax'],
+    [money0(gross - tax), 'after tax', 'keep'],
+    [money0(spent), 'spent', ''],
+    [money0(left), left >= 0 ? 'left over' : 'over budget', left >= 0 ? 'keep' : 'tax']
+  ].map(([v, l, c]) => `<div><b class="${c}">${v}</b><span>${l} <em>${label}</em></span></div>`).join('');
+
+  // 8-week chart: before-tax column split into after tax + taxes, with spending marked
+  const wk0 = monday(new Date()), weeks = [];
+  for (let i = 7; i >= 0; i--) { const d = new Date(wk0); d.setDate(d.getDate() - i * 7); weeks.push(d); }
+  const wd = weeks.map(w => {
+    const end = new Date(w); end.setDate(end.getDate() + 7);
+    const inW = s => { const d = parse(s); return d >= w && d < end; };
+    const xs = all.filter(x => inW(x.e.date));
+    return {w, after: sum(xs, x => x.c.after), tax: sum(xs, x => x.c.tax), spent: sum(spend.filter(x => inW(x.date)), x => +x.amount)};
+  });
+  const max = Math.max(1, ...wd.map(w => Math.max(w.after + w.tax, w.spent)));
+  $('chart').innerHTML = wd.map(w => `<div class="col">
+    <span class="v" style="bottom:calc(${(w.after + w.tax) / max * 100}% + 4px)">${w.after ? money0(w.after) : ''}</span>
+    <i style="height:${w.after / max * 100}%;background:var(--keep)"></i>
+    <i style="height:${w.tax / max * 100}%;background:var(--tax);order:-1"></i>
+    ${w.spent ? `<span class="spent" style="bottom:${w.spent / max * 100}%" title="Spent ${money0(w.spent)}"></span>` : ''}
+  </div>`).join('');
+  $('wk').innerHTML = wd.map(w => `<span>${w.w.toLocaleDateString('en-US', {month: 'short', day: 'numeric'})}</span>`).join('');
+  const done = wd.slice(0, -1).filter(w => w.after);
+  const avg = done.length ? sum(done, w => w.after) / done.length : 0, avgS = done.length ? sum(done, w => w.spent) / done.length : 0;
+  $('chartTitle').textContent = avg ? `On average you take home ${money0(avg)} a week and spend ${money0(avgS)}` : 'Last 8 weeks';
+
+  // spending by category
+  const byCat = {}; pp.forEach(x => byCat[x.cat] = (byCat[x.cat] || 0) + +x.amount);
+  const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]), top = cats.length ? cats[0][1] : 1;
+  $('catTitle').textContent = `Spending by category, ${label}`;
+  $('cats').innerHTML = cats.length ? cats.map(([c, v]) => `<div class="cat"><span>${esc(c)}</span><span class="bar"><i style="width:${v / top * 100}%"></i></span><b>${money(v)}</b></div>`).join('') : `<p class="note">No spending logged ${label}.</p>`;
+
+  // per-job summary
+  const jobs = {};
+  all.forEach(x => { const j = jobs[x.e.job] || (jobs[x.e.job] = {type: x.e.type, h: 0, pay: 0, after: 0, keep: 0, miles: 0}); j.h += +x.e.hours; j.pay += +x.e.pay; j.after += x.c.after; j.keep += x.c.keep; j.miles += +x.e.miles; });
+  $('jobs').innerHTML = Object.entries(jobs).map(([n, j]) => `<div class="job"><h3>${esc(n)} <small style="font-weight:400;color:var(--mute)">${j.type === 'W2' ? 'W-2' : '1099'}</small></h3>
+    <div class="rate keep">${money(j.h ? j.keep / j.h : 0)}<small style="font-size:15px;color:var(--mute)"> /hr kept</small></div>
+    <p>${money(j.h ? j.pay / j.h : 0)}/hr before tax · ${money(j.h ? j.after / j.h : 0)}/hr after tax</p>
+    <p>${Math.round(j.h)} h · ${money0(j.pay)} before tax${j.miles ? ' · ' + Math.round(j.miles) + ' mi' : ''}</p></div>`).join('') || '<p class="note">No shifts yet.</p>';
+  $('jobList').innerHTML = Object.keys(jobs).map(n => `<option value="${esc(n)}">`).join('');
+
+  // tables
+  $('log').innerHTML = all.length ? all.map(({e, c}) => `<tr><td data-l="Date">${parse(e.date).toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'})}</td><td data-l="Job">${esc(e.job)} <small style="color:var(--mute)">${e.type === 'W2' ? 'W-2' : '1099'}</small></td><td class="n" data-l="Hours">${e.hours}</td><td class="n" data-l="Before tax">${money(+e.pay)}</td><td class="n tax" data-l="Taxes">${money(c.tax)}</td><td class="n" data-l="After tax">${money(c.after)}</td><td class="n" data-l="Costs">${c.costs ? money(c.costs) : '–'}</td><td class="n" data-l="You keep">${money(c.keep)}</td><td class="n keep" data-l="True $/hr"><b>${money(c.hr)}</b></td><td class="n" data-l=""><button class="x" data-shift="${e.id}" aria-label="Delete shift">Delete</button></td></tr>`).join('') : '<tr><td colspan="10" class="note">No shifts yet.</td></tr>';
+  $('spendLog').innerHTML = spend.length ? spend.slice(0, 200).map(x => `<tr><td data-l="Date">${parse(x.date).toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'})}</td><td data-l="What for">${esc(x.note || '–')}</td><td data-l="Category">${esc(x.cat)}</td><td class="n" data-l="Amount">${money(+x.amount)}</td><td class="n" data-l=""><button class="x" data-spend="${x.id}" aria-label="Delete spending">Delete</button></td></tr>`).join('') : '<tr><td colspan="5" class="note">No spending yet.</td></tr>';
+
+  // tax breakdown
+  const y = rates.yr;
+  $('taxBox').innerHTML = y ? [
+    ['Projected yearly Amazon pay (W-2)', y.w2], ['Projected yearly Uber profit (1099)', y.profit],
+    ['Social Security + Medicare on W-2', y.fica], ['Self-employment tax on Uber', y.se],
+    ['Federal income tax', y.fed], ['Maryland state tax', y.md], ['County tax', y.local]
+  ].map(([l, v], i) => `<div class="tax-row"${i === 1 ? ' style="border-bottom-color:var(--ink)"' : ''}><span>${l}</span><b>${money0(v)}</b></div>`).join('')
+    + `<div class="tax-row total"><span>Total yearly tax (est.)</span><span class="tax">${money0(y.fica + y.se + y.fed + y.md + y.local)}</span></div>`
+    + `<div class="tax-row"><span>Rate used on Amazon pay</span><b>${(rates.w2 * 100).toFixed(1)}%</b></div><div class="tax-row"><span>Rate used on Uber profit</span><b>${(rates.p * 100).toFixed(1)}%</b></div>` : '<p class="note">Log a shift to see your estimate.</p>';
+
+  save('gig.shifts', shifts); save('gig.spend', spend); save('gig.cfg', cfg);
 }
 
-$('fDate').value=ymd(new Date());
-['fType','fHours','fPay','fMiles','fCosts'].forEach(id=>$(id).addEventListener('input',preview));
-$('fJob').addEventListener('change',()=>{const m=shifts.find(s=>s.job.toLowerCase()===$('fJob').value.trim().toLowerCase());if(m){$('fType').value=m.type;preview()}});
-$('f').addEventListener('submit',ev=>{
+// ---------- shift form ----------
+function preview() {
+  const e = {type: $('fType').value, hours: +$('fHours').value, pay: +$('fPay').value, miles: +$('fMiles').value || 0, costs: +$('fCosts').value || 0};
+  if (!e.pay || !e.hours) { $('prev').textContent = 'Fill in pay and hours to see before and after tax.'; return; }
+  const c = calc(e);
+  $('prev').innerHTML = `${money(e.pay)} before tax, <b class="tax">${money(c.tax)}</b> taxes, <b class="keep">${money(c.after)}</b> after tax. After costs you keep ${money(c.keep)} (${money(c.hr)}/hr).`;
+}
+const nextId = arr => Math.max(0, ...arr.map(x => x.id)) + 1;
+$('fDate').value = $('sDate').value = ymd(new Date());
+['fType', 'fHours', 'fPay', 'fMiles', 'fCosts'].forEach(id => $(id).addEventListener('input', preview));
+$('fJob').addEventListener('change', () => { const m = shifts.find(s => s.job.toLowerCase() === $('fJob').value.trim().toLowerCase()); if (m) { $('fType').value = m.type; preview(); } });
+$('f').addEventListener('submit', ev => {
   ev.preventDefault();
-  const id=Math.max(0,...shifts.map(s=>s.id))+1;
-  shifts.push({id,date:$('fDate').value,job:$('fJob').value.trim(),type:$('fType').value,hours:+$('fHours').value,pay:+$('fPay').value,miles:+$('fMiles').value||0,costs:+$('fCosts').value||0});
-  ['fHours','fPay'].forEach(i=>$(i).value='');$('fMiles').value=0;$('fCosts').value=0;preview();render();
+  shifts.push({id: nextId(shifts), date: $('fDate').value, job: $('fJob').value.trim(), type: $('fType').value, hours: +$('fHours').value, pay: +$('fPay').value, miles: +$('fMiles').value || 0, costs: +$('fCosts').value || 0});
+  $('fHours').value = $('fPay').value = ''; $('fMiles').value = $('fCosts').value = 0; preview(); render();
 });
-$('log').addEventListener('click',ev=>{const b=ev.target.closest('.x');if(!b)return;shifts=shifts.filter(s=>s.id!=b.dataset.id);render()});
-const bindCfg=(id,k)=>{$(id).value=cfg[k];$(id).addEventListener('input',()=>{const v=parseFloat($(id).value);if(!isNaN(v)){cfg[k]=v;render();preview()}})};
-bindCfg('sRate','rate');bindCfg('sCar','car');bindCfg('sIrs','irs');
-let armed=false;
-$('clear').addEventListener('click',()=>{if(!armed){armed=true;$('clear').textContent='Tap again to clear everything';setTimeout(()=>{armed=false;$('clear').textContent='Clear all shifts'},4000);return}shifts=[];armed=false;$('clear').textContent='Clear all shifts';render()});
-$('sample').addEventListener('click',()=>{shifts=sample();render()});
+
+// ---------- spending form ----------
+$('sCat').innerHTML = CATS.map(c => `<option>${esc(c)}</option>`).join('');
+$('s').addEventListener('submit', ev => {
+  ev.preventDefault();
+  spend.push({id: nextId(spend), date: $('sDate').value, amount: +$('sAmt').value, cat: $('sCat').value, note: $('sNote').value.trim()});
+  $('sAmt').value = $('sNote').value = ''; render();
+});
+const tab = which => { $('f').hidden = which !== 'shift'; $('s').hidden = which !== 'spend'; $('tShift').classList.toggle('on', which === 'shift'); $('tSpend').classList.toggle('on', which === 'spend'); };
+$('tShift').addEventListener('click', () => tab('shift'));
+$('tSpend').addEventListener('click', () => tab('spend'));
+
+// ---------- CSV import (Apple Card or any bank) ----------
+function parseCSV(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); if (row.some(c => c.trim())) rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  row.push(cell); if (row.some(c => c.trim())) rows.push(row);
+  return rows;
+}
+const toYmd = s => { s = s.trim(); let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${pad(m[1])}-${pad(m[2])}`; } m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[1]}-${m[2]}-${m[3]}` : null; };
+const APPLE_CAT = {grocery: 'Groceries', gas: 'Gas', restaurants: 'Food out', shopping: 'Shopping', entertainment: 'Fun', transportation: 'Car', utilities: 'Bills', health: 'Gym', airlines: 'Fun', hotels: 'Fun'};
+$('csv').addEventListener('change', async () => {
+  const file = $('csv').files[0]; if (!file) return;
+  const rows = parseCSV(await file.text()); const head = (rows.shift() || []).map(h => h.trim().toLowerCase());
+  const find = (...names) => head.findIndex(h => names.some(n => h.includes(n)));
+  const iD = find('transaction date', 'date'), iA = find('amount'), iN = find('merchant', 'description', 'name'), iT = head.findIndex(h => h === 'type'), iC = find('category');
+  if (iD < 0 || iA < 0) { $('csvMsg').textContent = 'Could not find Date and Amount columns in that file.'; return; }
+  const nums = rows.map(r => parseFloat(String(r[iA]).replace(/[$,]/g, '')));
+  const negSpend = iT < 0 && nums.filter(n => n < 0).length > nums.filter(n => n > 0).length;
+  const seen = new Set(spend.map(x => x.date + '|' + (+x.amount).toFixed(2) + '|' + x.note));
+  let added = 0, id = nextId(spend);
+  rows.forEach((r, i) => {
+    const date = toYmd(r[iD] || ''), n = nums[i]; if (!date || isNaN(n)) return;
+    if (iT >= 0 && /payment|credit|refund|return/i.test(r[iT] || '')) return;
+    const amt = negSpend ? -n : n; if (amt <= 0) return;
+    const note = (r[iN] || '').trim(), raw = iC >= 0 ? (r[iC] || '').trim().toLowerCase() : '';
+    const cat = APPLE_CAT[raw] || CATS.find(c => c.toLowerCase() === raw) || 'Other';
+    const key = date + '|' + amt.toFixed(2) + '|' + note; if (seen.has(key)) return; seen.add(key);
+    spend.push({id: id++, date, amount: +amt.toFixed(2), cat, note}); added++;
+  });
+  $('csvMsg').textContent = added ? `Added ${added} purchases. Change any category by deleting and re-adding it.` : 'No new purchases found in that file.';
+  $('csv').value = ''; render();
+});
+
+// ---------- tables, period, settings ----------
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('.x'); if (!b) return;
+  if (b.dataset.shift) shifts = shifts.filter(s => s.id != b.dataset.shift);
+  if (b.dataset.spend) spend = spend.filter(s => s.id != b.dataset.spend);
+  render();
+});
+const setPeriod = p => { period = p; $('pWeek').classList.toggle('on', p === 'week'); $('pMonth').classList.toggle('on', p === 'month'); render(); };
+$('pWeek').addEventListener('click', () => setPeriod('week'));
+$('pMonth').addEventListener('click', () => setPeriod('month'));
+const bindCfg = (id, k) => { $(id).value = cfg[k]; $(id).addEventListener('input', () => { const v = parseFloat($(id).value); if (!isNaN(v)) { cfg[k] = v; render(); preview(); } }); };
+bindCfg('cCounty', 'county'); bindCfg('cCar', 'car'); bindCfg('cIrs', 'irs');
+let armed = false;
+$('clear').addEventListener('click', () => {
+  if (!armed) { armed = true; $('clear').textContent = 'Tap again to delete everything'; setTimeout(() => { armed = false; $('clear').textContent = 'Clear all data'; }, 4000); return; }
+  shifts = []; spend = []; armed = false; $('clear').textContent = 'Clear all data'; render();
+});
+$('sample').addEventListener('click', () => { const d = sampleData(); shifts = d.shifts; spend = d.spend; render(); });
 render();
 }
