@@ -240,5 +240,34 @@ $('clear').addEventListener('click', () => {
   shifts = []; spend = []; armed = false; $('clear').textContent = 'Clear all data'; render();
 });
 $('sample').addEventListener('click', () => { const d = sampleData(); shifts = d.shifts; spend = d.spend; render(); });
+
+// ---------- purchases sent from the iPhone Shortcuts app ----------
+// The shortcut opens: https://gia-pay-tracker.web.app/#add&amount=18.00&merchant=Giant
+// The part after # never leaves the phone, so purchases are not sent to any server.
+const GUESS = [[/giant|safeway|aldi|lidl|walmart|target|costco|food lion|wegmans|grocery|market/i, 'Groceries'],
+  [/shell|exxon|bp|sunoco|royal farms|wawa|citgo|7-eleven|speedway|gas/i, 'Gas'],
+  [/mcdonald|chicken|pizza|burger|chipotle|wendy|taco|subway|popeyes|kfc|starbucks|dunkin|restaurant|grill|cafe|uber eats|doordash/i, 'Food out'],
+  [/verizon|t-mobile|at&t|comcast|xfinity|internet/i, 'Phone & internet'],
+  [/planet fitness|la fitness|gym|fitness/i, 'Gym'],
+  [/bge|electric|water|insurance|geico|progressive/i, 'Bills'],
+  [/jiffy|autozone|car wash|parking|toll|mva/i, 'Car'],
+  [/amazon|best buy|apple|nike|mall/i, 'Shopping'],
+  [/netflix|spotify|cinema|movie|ticket/i, 'Fun']];
+const guessCat = m => (GUESS.find(([re]) => re.test(m)) || [0, 'Other'])[1];
+function addFromLink() {
+  if (!location.hash.startsWith('#add')) return;
+  const q = new URLSearchParams(location.hash.slice(1).replace(/^add&?/, ''));
+  const amount = parseFloat(String(q.get('amount') || '').replace(/[^0-9.]/g, ''));
+  const merchant = (q.get('merchant') || 'Card purchase').trim().slice(0, 80);
+  history.replaceState(null, '', location.pathname);
+  if (!(amount > 0)) return;
+  const cat = guessCat(merchant);
+  spend.push({id: nextId(spend), date: ymd(new Date()), amount: +amount.toFixed(2), cat, note: merchant});
+  render(); tab('spend');
+  $('csvMsg').textContent = `Added ${money(amount)} at ${merchant} (${cat}).`;
+  $('s').scrollIntoView({block: 'start'});
+}
+window.addEventListener('hashchange', addFromLink);
 render();
+addFromLink();
 }
