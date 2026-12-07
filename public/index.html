@@ -10,7 +10,11 @@
 </head>
 <body>
 
-<div class="band"><div class="wrap">
+<nav class="nav" aria-label="Sections"><div class="navin">
+  <a href="#overview">Overview</a><a href="#insights">Insights</a><a href="#budgets">Budgets</a><a href="#savings">Savings</a><a href="#report">Monthly report</a><a href="#history">History</a><a href="#settings">Settings</a>
+</div></nav>
+
+<div class="band" id="overview"><div class="wrap">
   <h1>What you earn, spend and keep</h1>
   <p class="lede">Your Amazon and Uber pay before and after tax, what you spent, and what's left. Opens with sample data; clear it in Settings when you start. Your data stays in this browser on this device.</p>
 
@@ -19,6 +23,7 @@
     <button id="pMonth">This month</button>
   </div>
   <div class="flow" id="flow"></div>
+  <div id="alerts" class="alerts"></div>
 
   <div class="main">
     <section>
@@ -71,18 +76,48 @@
   </div>
 </div></div>
 
-<div class="band" style="padding-top:0"><div class="wrap two">
+<div class="band" id="insights" style="padding-top:0"><div class="wrap">
+  <h2>Smart insights</h2>
+  <div class="insights" id="insightList"></div>
+</div></div>
+
+<div class="band" id="budgets" style="padding-top:0"><div class="wrap two">
+  <section>
+    <h2 id="budTitle">Monthly budgets</h2>
+    <p class="note">Set a monthly limit for any category. You get a warning at 80% and when you go over.</p>
+    <div id="budList"></div>
+  </section>
   <section>
     <h2 id="catTitle">Spending by category</h2>
     <div id="cats"></div>
-  </section>
-  <section>
-    <h2>By job, all time</h2>
+    <h2 style="margin-top:28px">By job, all time</h2>
     <div class="jobs" id="jobs"></div>
   </section>
 </div></div>
 
-<div class="band" style="padding-top:0"><div class="wrap">
+<div class="band" id="savings" style="padding-top:0"><div class="wrap">
+  <h2>Saving plans</h2>
+  <p class="note" id="saveHint"></p>
+  <div class="goals" id="goalList"></div>
+  <form id="g" class="panel goalform">
+    <b class="full">New saving goal</b>
+    <label>Goal<input id="gName" required placeholder="Emergency fund"></label>
+    <label>Target ($)<input id="gTarget" type="number" min="1" step="1" required></label>
+    <label>Already saved ($)<input id="gSaved" type="number" min="0" step="1" value="0"></label>
+    <label>By date<input id="gDate" type="date" required></label>
+    <button class="go" type="submit">Add goal</button>
+  </form>
+</div></div>
+
+<div class="band" id="report" style="padding-top:0"><div class="wrap">
+  <div class="rhead"><h2 id="repTitle">Monthly report</h2><label class="inline">Month <select id="repMonth"></select></label></div>
+  <div class="two">
+    <div class="scroll"><table id="repTable"></table></div>
+    <div><h3 class="sub">Top categories</h3><div id="repCats"></div><p class="note" id="repNote"></p></div>
+  </div>
+</div></div>
+
+<div class="band" id="history" style="padding-top:0"><div class="wrap">
   <h2>Shifts</h2>
   <div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Job</th><th class="n">Hours</th><th class="n">Before tax</th><th class="n">Taxes</th><th class="n">After tax</th><th class="n">Costs</th><th class="n">You keep</th><th class="n">True $/hr</th><th></th></tr></thead><tbody id="log"></tbody></table></div>
 </div></div>
@@ -92,7 +127,7 @@
   <div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>What for</th><th>Category</th><th class="n">Amount</th><th></th></tr></thead><tbody id="spendLog"></tbody></table></div>
 </div></div>
 
-<div class="band" style="padding-top:0"><div class="wrap two">
+<div class="band" id="settings" style="padding-top:0"><div class="wrap two">
   <section>
     <h2>How your taxes are estimated</h2>
     <div id="taxBox"></div>

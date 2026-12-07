@@ -42,6 +42,12 @@ let shifts = load('gig.shifts', null) || first.shifts;
 let spend = load('gig.spend', null) || first.spend;
 let cfg = Object.assign({county: 3.2, car: 0.25, irs: 0.70}, load('gig.cfg', {}));
 let period = 'week';
+// monthly budget per category, and saving goals
+let budgets = load('gig.budgets', {Groceries: 400, 'Food out': 150, Gas: 220, Shopping: 150, Fun: 100});
+let goals = load('gig.goals', [
+  {id: 1, name: 'Emergency fund', target: 1000, saved: 250, date: ymd(new Date(new Date().getFullYear() + 1, 3, 1))},
+  {id: 2, name: 'New tires', target: 450, saved: 80, date: ymd(new Date(new Date().getFullYear() + 1, 1, 15))}
+]);
 
 // ---------- tax engine (2026, single filer) ----------
 const FED = [[12400, .10], [50400, .12], [105700, .22], [201775, .24], [256225, .32], [640600, .35], [Infinity, .37]];
@@ -152,7 +158,8 @@ function render() {
     + `<div class="tax-row total"><span>Total yearly tax (est.)</span><span class="tax">${money0(y.fica + y.se + y.fed + y.md + y.local)}</span></div>`
     + `<div class="tax-row"><span>Rate used on Amazon pay</span><b>${(rates.w2 * 100).toFixed(1)}%</b></div><div class="tax-row"><span>Rate used on Uber profit</span><b>${(rates.p * 100).toFixed(1)}%</b></div>` : '<p class="note">Log a shift to see your estimate.</p>';
 
-  save('gig.shifts', shifts); save('gig.spend', spend); save('gig.cfg', cfg);
+  renderExtras(all);
+  save('gig.shifts', shifts); save('gig.spend', spend); save('gig.cfg', cfg); save('gig.budgets', budgets); save('gig.goals', goals);
 }
 
 // ---------- shift form ----------
@@ -232,7 +239,7 @@ bindCfg('cCounty', 'county'); bindCfg('cCar', 'car'); bindCfg('cIrs', 'irs');
 let armed = false;
 $('clear').addEventListener('click', () => {
   if (!armed) { armed = true; $('clear').textContent = 'Tap again to delete everything'; setTimeout(() => { armed = false; $('clear').textContent = 'Clear all data'; }, 4000); return; }
-  shifts = []; spend = []; armed = false; $('clear').textContent = 'Clear all data'; render();
+  shifts = []; spend = []; goals = []; armed = false; $('clear').textContent = 'Clear all data'; render();
 });
 $('sample').addEventListener('click', () => { const d = sampleData(); shifts = d.shifts; spend = d.spend; render(); });
 
@@ -312,6 +319,116 @@ $('s').addEventListener('submit', ev => {
   $('sRows').innerHTML = ''; addRow(); sumRows(); render();
 });
 addRow(); addRow(); addRow();
+// ---------- budgets, alerts, insights, saving plans, monthly report ----------
+const monthKey = d => d.slice(0, 7);
+const thisMonth = () => ymd(new Date()).slice(0, 7);
+const monthName = k => { const [y, m] = k.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('en-US', {month: 'long', year: 'numeric'}); };
+const prevMonth = k => { const [y, m] = k.split('-').map(Number); const d = new Date(y, m - 2, 1); return ymd(d).slice(0, 7); };
+const pct = n => Math.round(n * 100) + '%';
+
+const FIXED = ['Rent', 'Phone & internet', 'Bills', 'Gym']; // paid once a month, not every day
+function monthStats(all, k, maxDay = 31) {
+  const inM = d => monthKey(d) === k && +d.slice(8, 10) <= maxDay;
+  const sh = all.filter(x => inM(x.e.date)), sp = spend.filter(x => inM(x.date));
+  const byCat = {}; sp.forEach(x => byCat[x.cat] = (byCat[x.cat] || 0) + +x.amount);
+  const gross = sum(sh, x => +x.e.pay), tax = sum(sh, x => x.c.tax), spent = sum(sp, x => +x.amount), hours = sum(sh, x => +x.e.hours);
+  return {gross, tax, after: gross - tax, spent, saved: gross - tax - spent, hours, keepHr: hours ? sum(sh, x => x.c.keep) / hours : 0, byCat};
+}
+
+function renderExtras(all) {
+  const k = thisMonth(), now = new Date();
+  const m = monthStats(all, k);
+  const day = now.getDate(), days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+
+  // monitoring: budget bars + alerts
+  const cats = CATS.filter(c => budgets[c] || m.byCat[c]);
+  $('budTitle').textContent = `Monthly budgets, ${monthName(k).split(' ')[0]}`;
+  $('budList').innerHTML = cats.map(c => {
+    const spent = m.byCat[c] || 0, lim = budgets[c] || 0, r = lim ? spent / lim : 0;
+    const state = !lim ? '' : r >= 1 ? 'over' : r >= .8 ? 'near' : '';
+    return `<div class="bud ${state}"><div class="budtop"><span>${esc(c)}</span><span>${money0(spent)} of <input type="number" min="0" step="10" value="${lim || ''}" placeholder="no limit" data-bud="${esc(c)}" aria-label="${esc(c)} monthly budget"></span></div>
+      <div class="bar"><i style="width:${Math.min(100, r * 100)}%"></i></div>
+      <small>${!lim ? 'No limit set' : r >= 1 ? `Over by ${money0(spent - lim)}` : `${money0(lim - spent)} left · ${pct(r)} used, ${pct(day / days)} of the month gone`}</small></div>`;
+  }).join('') || '<p class="note">No spending this month yet.</p>';
+
+  const alerts = [];
+  CATS.forEach(c => { const lim = budgets[c], sp = m.byCat[c] || 0; if (!lim) return;
+    if (sp >= lim) alerts.push(['over', `${c} is over budget: ${money0(sp)} of ${money0(lim)}.`]);
+    else if (sp >= lim * .8) alerts.push(['near', `${c} is at ${pct(sp / lim)} of its ${money0(lim)} budget with ${days - day} days left.`]); });
+  const fixed = sum(FIXED, c => m.byCat[c] || 0);
+  const paceSpend = day ? fixed + (m.spent - fixed) / day * days : 0, paceIncome = day ? m.after / day * days : 0;
+  if (paceSpend > paceIncome && m.spent) alerts.push(['over', `At this pace you'll spend ${money0(paceSpend)} this month but take home only about ${money0(paceIncome)}.`]);
+  $('alerts').innerHTML = alerts.map(([t, msg]) => `<div class="alert ${t}"><b>${t === 'over' ? 'Warning' : 'Heads up'}</b> ${esc(msg)}</div>`).join('');
+
+  // smart insights
+  const last30 = new Date(); last30.setDate(last30.getDate() - 30);
+  const recentSp = spend.filter(x => parse(x.date) >= last30), recentSh = all.filter(x => parse(x.e.date) >= last30);
+  const by30 = {}; recentSp.forEach(x => by30[x.cat] = (by30[x.cat] || 0) + +x.amount);
+  const tot30 = sum(recentSp, x => +x.amount), top = Object.entries(by30).sort((a, b) => b[1] - a[1]).filter(([c]) => c !== 'Rent')[0];
+  const jobs = {}; all.forEach(x => { const j = jobs[x.e.job] || (jobs[x.e.job] = {h: 0, keep: 0}); j.h += +x.e.hours; j.keep += x.c.keep; });
+  const jr = Object.entries(jobs).map(([n, j]) => [n, j.h ? j.keep / j.h : 0]).sort((a, b) => b[1] - a[1]);
+  const uberHr = (jobs.Uber && jobs.Uber.h) ? jobs.Uber.keep / jobs.Uber.h : (jr[0] ? jr[0][1] : 0);
+  const wk0 = monday(new Date()), lefts = [];
+  for (let i = 1; i <= 4; i++) { const a = new Date(wk0); a.setDate(a.getDate() - i * 7); const b = new Date(a); b.setDate(b.getDate() + 7);
+    const inW = s => { const d = parse(s); return d >= a && d < b; };
+    lefts.push(sum(all.filter(x => inW(x.e.date)), x => x.c.after) - sum(spend.filter(x => inW(x.date)), x => +x.amount)); }
+  const avgLeft = sum(lefts, x => x) / 4;
+  const ins = [];
+  if (m.spent) ins.push(['Month pace', money0(paceSpend), `projected spending for ${monthName(k).split(' ')[0]}, counting bills once and everyday spending at your pace so far (${money0(m.spent)} in ${day} days).`]);
+  if (top) ins.push(['Biggest habit', money0(top[1]), `on ${top[0].toLowerCase()} in the last 30 days, ${pct(top[1] / tot30)} of your spending${uberHr > 0 ? `. That's about ${Math.round(top[1] / uberHr)} hours of driving` : ''}.`]);
+  if (jr.length > 1) ins.push(['Best-paying job', money(jr[0][1]) + '/hr', `kept at ${jr[0][0]}, vs ${money(jr[1][1])}/hr at ${jr[1][0]} after taxes and costs.`]);
+  if (lefts.some(x => x)) ins.push([avgLeft >= 0 ? 'You could save' : 'Shortfall', money0(Math.abs(avgLeft)) + '/wk', avgLeft >= 0 ? 'left over on average over the last 4 weeks. Move part of it into a saving goal.' : 'more spent than earned per week on average over the last 4 weeks.']);
+  const u = all.filter(x => x.e.type === '1099' && monthKey(x.e.date) === k);
+  if (u.length) ins.push(['Tax to set aside', money0(sum(u, x => x.c.tax)), `from your ${monthName(k).split(' ')[0]} Uber earnings so far. Amazon already withholds yours.`]);
+  $('insightList').innerHTML = ins.map(([t, big, txt]) => `<div class="ins"><span>${t}</span><b>${big}</b><p>${esc(txt)}</p></div>`).join('') || '<p class="note">Log some shifts and spending to get insights.</p>';
+
+  // saving plans
+  $('saveHint').textContent = avgLeft > 0 ? `You've had about ${money0(avgLeft)} left over each week lately. Here's what each goal needs.` : 'Set a goal and see how much to put away each week.';
+  $('goalList').innerHTML = goals.map(g => {
+    const wks = Math.max(1, Math.ceil((parse(g.date) - new Date()) / 6048e5)), need = Math.max(0, g.target - g.saved), per = need / wks, r = Math.min(1, g.saved / g.target);
+    return `<div class="goal"><div class="budtop"><b>${esc(g.name)}</b><span>${money0(g.saved)} of ${money0(g.target)}</span></div>
+      <div class="bar"><i style="width:${r * 100}%;background:var(--keep)"></i></div>
+      <p>${need ? `Save <b>${money0(per)} a week</b> for ${wks} weeks to reach it by ${parse(g.date).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'})}.${avgLeft > 0 ? ` That's ${pct(per / avgLeft)} of what you usually have left.` : ''}` : 'Goal reached. Nice work.'}</p>
+      <div class="grow"><input type="number" min="0" step="1" placeholder="$ amount" aria-label="Amount to add to ${esc(g.name)}" data-addto="${g.id}"><button type="button" data-addbtn="${g.id}">Add money</button><button type="button" class="x" data-delgoal="${g.id}">Delete</button></div></div>`;
+  }).join('') || '<p class="note">No goals yet.</p>';
+
+  // monthly report
+  const months = [...new Set([...shifts.map(x => monthKey(x.date)), ...spend.map(x => monthKey(x.date)), k])].sort().reverse();
+  const sel = $('repMonth'), cur = sel.value && months.includes(sel.value) ? sel.value : k;
+  sel.innerHTML = months.map(x => `<option value="${x}">${monthName(x)}</option>`).join(''); sel.value = cur;
+  // for the current month, compare with the same days of last month so it's fair
+  const sameDays = cur === k ? day : 31;
+  const A = monthStats(all, cur), B = monthStats(all, prevMonth(cur), sameDays);
+  const rows = [['Earned before tax', 'gross', 1], ['Taxes (est.)', 'tax', -1], ['After tax', 'after', 1], ['Spent', 'spent', -1], ['Left over', 'saved', 1], ['Hours worked', 'hours', 0], ['Kept per hour', 'keepHr', 1]];
+  const fmt = (key, v) => key === 'hours' ? Math.round(v) + ' h' : key === 'keepHr' ? money(v) : money0(v);
+  $('repTitle').textContent = `Monthly report, ${monthName(cur)}`;
+  $('repTable').innerHTML = `<thead><tr><th></th><th class="n">${monthName(cur).split(' ')[0]}</th><th class="n">${monthName(prevMonth(cur)).split(' ')[0]}${cur === k ? ` 1–${day}` : ''}</th><th class="n">Change</th></tr></thead><tbody>` +
+    rows.map(([l, key, good]) => { const d = A[key] - B[key], cls = !good || !d || !B[key] ? '' : (d * good > 0 ? 'keep' : 'tax');
+      return `<tr><td>${l}</td><td class="n"><b>${fmt(key, A[key])}</b></td><td class="n">${fmt(key, B[key])}</td><td class="n ${cls}">${B[key] ? (d >= 0 ? '+' : '') + fmt(key, d).replace('-', '−') : '–'}</td></tr>`; }).join('') + '</tbody>';
+  const rc = Object.entries(A.byCat).sort((a, b) => b[1] - a[1]).slice(0, 6), rtop = rc.length ? rc[0][1] : 1;
+  $('repCats').innerHTML = rc.map(([c, v]) => { const p = B.byCat[c] || 0, ch = p ? (v - p) / p : 0;
+    return `<div class="cat"><span>${esc(c)}</span><span class="bar"><i style="width:${v / rtop * 100}%"></i></span><b>${money0(v)}${p ? ` <small class="${ch > 0 ? 'tax' : 'keep'}">${ch > 0 ? '▲' : '▼'}${pct(Math.abs(ch))}</small>` : ''}</b></div>`; }).join('') || '<p class="note">No spending this month.</p>';
+  $('repNote').textContent = A.gross ? `You kept ${pct(Math.max(0, A.saved) / A.gross)} of what you earned before tax${cur === k ? ' so far this month' : ''}.` : '';
+}
+
+// budget inputs, goal buttons, report month
+document.addEventListener('change', ev => {
+  const b = ev.target.dataset && ev.target.dataset.bud; if (b === undefined) return;
+  const v = parseFloat(ev.target.value); if (v > 0) budgets[b] = v; else delete budgets[b]; render();
+});
+document.addEventListener('click', ev => {
+  const t = ev.target;
+  if (t.dataset.addbtn) { const inp = document.querySelector(`[data-addto="${t.dataset.addbtn}"]`), v = parseFloat(inp.value); const g = goals.find(x => x.id == t.dataset.addbtn); if (g && v) { g.saved = +(g.saved + v).toFixed(2); render(); } }
+  if (t.dataset.delgoal) { goals = goals.filter(x => x.id != t.dataset.delgoal); render(); }
+});
+$('repMonth').addEventListener('change', render);
+$('gDate').value = ymd(new Date(new Date().getFullYear(), new Date().getMonth() + 6, 1));
+$('g').addEventListener('submit', ev => {
+  ev.preventDefault();
+  goals.push({id: nextId(goals), name: $('gName').value.trim(), target: +$('gTarget').value, saved: +$('gSaved').value || 0, date: $('gDate').value});
+  $('gName').value = $('gTarget').value = ''; $('gSaved').value = 0; render();
+});
+
 render();
 addFromLink();
 }
