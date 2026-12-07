@@ -80,3 +80,16 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .tax-row.total{border-bottom:1px solid var(--ink);font-weight:600}
 .flow{background:none;gap:0;border-bottom:0}
 .flow div{border-bottom:1px solid var(--line)}
+.full{grid-column:1/-1}
+.shead,.srow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.8fr) minmax(0,1.1fr) 36px;gap:8px;align-items:center}
+.shead{font-size:13px;color:var(--mute);margin-bottom:4px}
+.srow{margin-bottom:8px}
+.srow input,.srow select{padding:8px}
+.srow .x{min-height:44px;padding:0}
+.more{border-style:dashed;width:100%;min-height:40px;color:var(--mute)}
+.paste summary{cursor:pointer;font-size:14px;color:var(--mute);min-height:32px}
+.paste textarea{width:100%;font:16px Literata,Georgia,serif;color:var(--ink);background:var(--bg);border:1px solid var(--cost);border-radius:4px;padding:9px 10px;margin:6px 0}
+.total{margin:0;font-size:15px;font-variant-numeric:tabular-nums}
+.total:empty{display:none}
+button.go{background:#0b4f8a;border-color:#0b4f8a}
+@media(max-width:520px){.shead{display:none}.srow{grid-template-columns:minmax(0,1fr) 6.5em 36px;padding-bottom:8px;border-bottom:1px solid var(--line)}.srow .rCat{grid-column:1/3;grid-row:2}}

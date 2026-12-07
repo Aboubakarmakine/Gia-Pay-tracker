@@ -173,12 +173,7 @@ $('f').addEventListener('submit', ev => {
 });
 
 // ---------- spending form ----------
-$('sCat').innerHTML = CATS.map(c => `<option>${esc(c)}</option>`).join('');
-$('s').addEventListener('submit', ev => {
-  ev.preventDefault();
-  spend.push({id: nextId(spend), date: $('sDate').value, amount: +$('sAmt').value, cat: $('sCat').value, note: $('sNote').value.trim()});
-  $('sAmt').value = $('sNote').value = ''; render();
-});
+// (the rows for adding several purchases at once are set up near the end of this file)
 const tab = which => { $('f').hidden = which !== 'shift'; $('s').hidden = which !== 'spend'; $('tShift').classList.toggle('on', which === 'shift'); $('tSpend').classList.toggle('on', which === 'spend'); };
 $('tShift').addEventListener('click', () => tab('shift'));
 $('tSpend').addEventListener('click', () => tab('spend'));
@@ -268,6 +263,55 @@ function addFromLink() {
   $('s').scrollIntoView({block: 'start'});
 }
 window.addEventListener('hashchange', addFromLink);
+
+// ---------- add several purchases at once ----------
+// Each row is one purchase. Typing "what for" guesses the category,
+// unless you picked a category yourself on that row.
+const catOptions = CATS.map(c => `<option>${esc(c)}</option>`).join('');
+function addRow(note = '', amount = '') {
+  const row = document.createElement('div');
+  row.className = 'srow';
+  row.innerHTML = `<input class="rNote" placeholder="What for (Giant)" aria-label="What for">
+    <input class="rAmt" type="number" step="0.01" min="0" placeholder="$0.00" aria-label="Amount" inputmode="decimal">
+    <select class="rCat" aria-label="Category">${catOptions}</select>
+    <button type="button" class="x rDel" aria-label="Remove row">✕</button>`;
+  const n = row.querySelector('.rNote'), c = row.querySelector('.rCat');
+  n.value = note; row.querySelector('.rAmt').value = amount;
+  c.value = note ? guessCat(note) : 'Other';
+  n.addEventListener('input', () => { if (!c.dataset.picked) c.value = guessCat(n.value); });
+  c.addEventListener('change', () => c.dataset.picked = '1');
+  row.querySelector('.rDel').addEventListener('click', () => { row.remove(); if (!$('sRows').children.length) addRow(); sumRows(); });
+  $('sRows').appendChild(row);
+  return row;
+}
+function sumRows() {
+  const rows = [...$('sRows').children].filter(r => +r.querySelector('.rAmt').value > 0);
+  const t = sum(rows, r => +r.querySelector('.rAmt').value);
+  $('sTotal').textContent = rows.length ? `${rows.length} purchase${rows.length > 1 ? 's' : ''}, ${money(t)} total` : '';
+  $('sGo').textContent = rows.length > 1 ? `Add all ${rows.length}` : 'Add spending';
+}
+$('sRows').addEventListener('input', sumRows);
+$('sMore').addEventListener('click', () => addRow().querySelector('.rNote').focus());
+// paste a list like "Giant 30.03" (one per line) and turn it into rows
+$('sParse').addEventListener('click', () => {
+  const lines = $('sList').value.split(/\n|,(?=\s*[^\d\s])/).map(l => l.trim()).filter(Boolean);
+  let added = 0;
+  [...$('sRows').children].forEach(r => { if (!r.querySelector('.rAmt').value && !r.querySelector('.rNote').value) r.remove(); });
+  lines.forEach(l => { const m = l.match(/^(.*?)[\s:–-]*\$?\s*(\d+(?:\.\d{1,2})?)\s*$/); if (m && m[1].trim()) { addRow(m[1].trim(), m[2]); added++; } });
+  if (!$('sRows').children.length) addRow();
+  $('sList').value = ''; sumRows();
+  $('csvMsg').textContent = added ? `Made ${added} rows. Check them, then tap Add.` : 'Write one purchase per line, like: Giant 30.03';
+});
+$('s').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const rows = [...$('sRows').children].filter(r => +r.querySelector('.rAmt').value > 0);
+  if (!rows.length) { $('csvMsg').textContent = 'Enter an amount first.'; return; }
+  let id = nextId(spend);
+  rows.forEach(r => spend.push({id: id++, date: $('sDate').value, amount: +(+r.querySelector('.rAmt').value).toFixed(2), cat: r.querySelector('.rCat').value, note: r.querySelector('.rNote').value.trim()}));
+  $('csvMsg').textContent = `Added ${rows.length} purchase${rows.length > 1 ? 's' : ''}.`;
+  $('sRows').innerHTML = ''; addRow(); sumRows(); render();
+});
+addRow(); addRow(); addRow();
 render();
 addFromLink();
 }

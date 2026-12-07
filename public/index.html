@@ -47,11 +47,19 @@
       </form>
 
       <form id="s" hidden>
-        <label>Date<input id="sDate" type="date" required></label>
-        <label>Amount ($)<input id="sAmt" type="number" step="0.01" min="0" required></label>
-        <label>Category<select id="sCat"></select></label>
-        <label>What for<input id="sNote" placeholder="Groceries at Giant"></label>
-        <button class="go" type="submit">Add spending</button>
+        <label class="full">Date (for all rows)<input id="sDate" type="date" required></label>
+        <div class="full">
+          <div class="shead"><span>What for</span><span>Amount</span><span>Category</span><span></span></div>
+          <div id="sRows"></div>
+          <button type="button" id="sMore" class="more">+ Add another</button>
+        </div>
+        <details class="full paste">
+          <summary>Or paste a list</summary>
+          <textarea id="sList" rows="4" placeholder="Hip Hop Fish & Chicken 18.00&#10;Giant 30.03&#10;McDonald's 7.19"></textarea>
+          <button type="button" id="sParse">Turn into rows</button>
+        </details>
+        <p id="sTotal" class="full total"></p>
+        <button class="go" id="sGo" type="submit">Add spending</button>
         <div class="import full">
           <b>Import from Apple Card</b>
           <p>In the Wallet app: tap Apple Card, then Card Balance, pick a monthly statement and tap Export Transactions (CSV). Save it, then choose it here. Other bank CSVs with Date, Description and Amount columns work too.</p>
