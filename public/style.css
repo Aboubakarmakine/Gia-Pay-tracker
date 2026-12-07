@@ -78,3 +78,5 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .msg{color:var(--keep)}
 .tax-row{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:7px 0;font-variant-numeric:tabular-nums}
 .tax-row.total{border-bottom:1px solid var(--ink);font-weight:600}
+.flow{background:none;gap:0;border-bottom:0}
+.flow div{border-bottom:1px solid var(--line)}
